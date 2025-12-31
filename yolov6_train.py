@@ -1,32 +1,25 @@
-import subprocess
+from ultralytics import YOLO
 import os
 
-DATA_YAML = r"C:\Users\SHRIYA\Downloads\octopus_dataset\data.yaml"
-BATCH = 8
-EPOCHS = 10
-IMGSZ = 224
+# 1. Use 'yolov6s.yaml' to build the model structure
+# This tells Ultralytics to use its internal YOLOv6 architecture
+# and avoids the "ModuleNotFoundError"
+model = YOLO('yolov6s.yaml') 
 
-print("Starting YOLOv6 training...")
-
-subprocess.run(
-    [
-        "python", "tools/train.py",
-        "--conf-file", "configs/yolov6s.py",
-        "--data-path", DATA_YAML,
-        "--batch-size", str(BATCH),
-        "--epochs", str(EPOCHS),
-        "--img-size", str(IMGSZ),
-        "--device", "cpu"   # change to "0" if GPU available
-    ],
-    cwd="yolov6",
-    check=True
-)
-
-print("\nTRAINING FINISHED")
-print(
-    "best_ckpt.pt location:",
-    os.path.join(
-        "yolov6",
-        "runs/train/exp/weights/best_ckpt.pt"
+# 2. Start Training
+try:
+    results = model.train(
+        data=r"C:\Users\SHRIYA\Downloads\octopus_v6_dataset\data.yaml", 
+        epochs=10,        
+        imgsz=224,       
+        batch=8,         
+        device='cpu',    
+        name='octopus_yolov6'
     )
-)
+    
+    # 3. Success Message
+    best_path = os.path.join(results.save_dir, 'weights', 'best.pt')
+    print(f"\nSUCCESS! Weight location: {best_path}")
+
+except Exception as e:
+    print(f"\nError: {e}")

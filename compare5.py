@@ -9,7 +9,7 @@ warnings.filterwarnings(
 # ================= CONFIG =================
 VIDEO_PATH = r"test.mp4"
 IMGSZ = 224
-CONF = 0.12
+CONF = 0.05
 
 # ================= LOAD YOLOv5 =================
 model = torch.hub.load(

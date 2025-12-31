@@ -1,6 +1,6 @@
 from ultralytics import YOLO
 
-model = YOLO("yolo12n.pt")
+model = YOLO("yolo11n.pt")
 
 model.train(
     data=r"C:\Users\SHRIYA\Downloads\octopus_dataset\data.yaml",
@@ -8,5 +8,5 @@ model.train(
     imgsz=640,
     batch=8,
     device="cpu",
-    name="octopus_yolov12"
+    name="octopus_yolov11"
 )
