@@ -1,214 +1,274 @@
-# Comparative Study of YOLO Object Detection Models (v1–v4) – From Scratch
+# Comparative Study of YOLO Object Detection Models (v1–v4) — From Scratch
 
 ## 📌 Overview
 
-This project presents a **from-scratch implementation and comparison of YOLO object detection models (YOLOv1, YOLOv2, YOLOv3, and YOLOv4)** using PyTorch.  
-Unlike popular YOLO libraries (e.g., Ultralytics), this work focuses on **understanding and implementing the core principles of YOLO manually** for educational and research purposes.
+This repository contains a **from-scratch implementation and comparative study of YOLO object detection models (YOLOv1, YOLOv2, YOLOv3, YOLOv4)** using PyTorch.
 
-The goal of this project is to **analyze how architectural evolution in YOLO affects detection performance**, using a controlled experimental setup and qualitative video-based evaluation.
+The focus of this work is **architectural understanding**, not production performance.  
+No pretrained models, no external YOLO libraries, and no hidden abstractions are used.
+
+All models share:
+- The same dataset
+- The same loss function
+- The same grid-based detection formulation
+
+Only the **network architecture changes**, enabling a controlled comparison.
 
 ---
 
 ## 🎯 Objectives
 
-- Implement YOLO-style object detection **without pretrained models**
-- Understand **grid-based detection** and YOLO target formulation
-- Compare architectural changes across YOLO versions
-- Perform **side-by-side video inference comparison**
-- Build a foundation suitable for a **research paper**
-
----
-
-## 🧠 Key Contributions
-
-- Manual implementation of YOLOv1 → YOLOv4 concepts
-- Unified dataset, loss function, and training pipeline
-- Visual comparison of detection behavior across models
-- Educational clarity over production-level optimization
+- Understand YOLO’s grid-based detection mechanism
+- Implement YOLO-style models manually
+- Study the impact of architectural depth, width, and normalization
+- Compare YOLO versions via real-time video inference
+- Build a foundation suitable for an academic research paper
 
 ---
 
 ## 📂 Project Structure
 
-├── data.yaml # Dataset configuration(created octopus detection dataset)
-├── yolov1_detector.pth # Trained YOLOv1 weights
-├── yolo_v2_detector.pth # Trained YOLOv2 weights
-├── yolo_v3_detector.pth # Trained YOLOv3 weights
-├── yolo_v4_detector.pth # Trained YOLOv4 weights
+```bash
+├── train_yolov1.py          # YOLOv1 training
+├── train_yolov_versions.py # YOLOv2 / YOLOv3 / YOLOv4 training
+├── detect_video.py         # Video inference & comparison
+├── data.yaml               # Dataset configuration(octopus dataset for object detection)
+├── yolov1_detector.pth
+├── yolo_v2_detector.pth
+├── yolo_v3_detector.pth
+├── yolo_v4_detector.pth
 └── README.md
+📊 Dataset Description
+The dataset follows the YOLO annotation format.
 
----
-
-## 📊 Dataset Description
-
-The dataset follows the **standard YOLO annotation format**.
-
-### Label Format
 <class_id> <x_center> <y_center> <width> <height>
+All values are normalized to [0, 1]
 
-- All values are **normalized (0–1)**
-- Coordinates are relative to image dimensions
+Coordinates are relative to image dimensions
 
-### data.yaml
-```yaml
-path: /dataset/root/path
-train: train/images
-val: val/images
-nc: number_of_classes
-names: [class1, class2, ...]
-🧩 YOLO Detection Principle (Beginner Explanation)
-Grid-Based Detection
-Each image is divided into a 7×7 grid.
+data.yaml provides:
+
+Dataset root path
+
+Number of classes
+
+Class names
+
+🧠 Detection Principle (Beginner Explanation)
+YOLO treats object detection as a single regression problem.
+
+Each image is divided into a 7 × 7 grid.
 
 Each grid cell predicts:
 
+
 [objectness, x, y, w, h, class probabilities]
-Where:
+Objectness → is there an object in this cell?
 
-objectness → Is an object present?
+(x, y) → object center inside the cell
 
-x, y → Object center inside the grid cell
+(w, h) → bounding box size
 
-w, h → Bounding box size
+Class probabilities → object category
 
-class probabilities → Object class
+Only one bounding box per grid cell is predicted.
 
-Only one bounding box per grid cell is predicted (YOLOv1-style).
+🏗️ Architectural Specifications (Exact to Code)
+⚠️ The following sections describe exactly what is implemented, not the original Darknet YOLO papers.
 
-🏗️ Model Architectures
-YOLOv1
-Large initial convolution (7×7)
+🧱 Common Architectural Rules (All Models)
 
-Shallow CNN backbone
+Input Shape:
+- 3 × 224 × 224 RGB image
 
-Single-scale prediction
+Output Shape:
+- [Batch, (5 + C), 7, 7]
 
-Mean Squared Error (MSE) loss
+Detection Type:
+- Single-scale
+- Single bounding box per grid cell
+- Grid-based responsibility assignment
 
-YOLOv2
-Batch Normalization
+Not Used:
+- Anchor boxes
+- Multi-scale heads
+- Residual connections
+- Feature pyramids
+🔹 YOLOv1 Architecture (Baseline)
 
-Slightly deeper network
+Input: 3 × 224 × 224
 
-Improved feature stability
+Conv2d(3 → 64, kernel=7×7, stride=2, padding=3)
+ReLU
+MaxPool2d(2×2)
 
-YOLOv3
-Much deeper backbone
+Conv2d(64 → 192, kernel=3×3, padding=1)
+ReLU
+MaxPool2d(2×2)
 
-Better spatial feature extraction
+Conv2d(192 → 128, kernel=1×1)
+ReLU
+Conv2d(128 → 256, kernel=3×3, padding=1)
+ReLU
+Conv2d(256 → 256, kernel=1×1)
+ReLU
+Conv2d(256 → 512, kernel=3×3, padding=1)
+ReLU
 
-YOLOv4
-Wider backbone (CSP-inspired)
+AdaptiveAvgPool2d(7×7)
 
-Improved feature reuse
+Conv2d(512 → (5 + C), kernel=1×1)
+Design Rationale:
 
-More stable detections
+Large initial kernel for global context
 
-⚠️ These models are conceptual approximations, not exact Darknet replicas.
+1×1 convolutions reduce channel dimensionality
 
-🧪 Target Tensor Formation
-Each training sample generates a tensor of shape:
+Adaptive pooling forces grid alignment
 
-[GRID_SIZE, GRID_SIZE, 5 + NUM_CLASSES]
-If an object exists in a cell:
+🔹 YOLOv2 Architecture (BatchNorm Enhanced)
 
-Objectness = 1
+Input: 3 × 224 × 224
 
-Bounding box and class index are assigned
+Conv2d(3 → 32, kernel=3×3, padding=1)
+ReLU
+MaxPool2d(2×2)
 
-Other cells remain zero
+Conv2d(32 → 64, kernel=3×3, padding=1)
+ReLU
+MaxPool2d(2×2)
 
-📉 Loss Function (YOLO-style)
-The loss function consists of three components:
+Conv2d(64 → 128, kernel=3×3, padding=1)
+ReLU
 
-1. Localization Loss
-Penalizes bounding box coordinate errors
+BatchNorm2d(128)
 
-Computed only for cells containing objects
+Conv2d(128 → 256, kernel=3×3, padding=1)
+ReLU
 
-2. Objectness Loss
-Penalizes incorrect confidence predictions
+AdaptiveAvgPool2d(7×7)
 
-Computed for all grid cells
+Conv2d(256 → (5 + C), kernel=1×1)
+Key Change:
 
-3. Classification Loss
-Penalizes incorrect class predictions
+Batch Normalization improves training stability and gradient flow
 
-Computed only for object cells
+🔹 YOLOv3 Architecture (Depth-Oriented)
 
-All losses use Mean Squared Error (MSE), following the original YOLOv1 design.
+Input: 3 × 224 × 224
+
+Conv2d(3 → 32, 3×3)
+ReLU
+MaxPool2d(2×2)
+
+Conv2d(32 → 64, 3×3)
+ReLU
+MaxPool2d(2×2)
+
+Conv2d(64 → 128, 3×3)
+ReLU
+
+Conv2d(128 → 256, 3×3)
+ReLU
+
+Conv2d(256 → 512, 3×3)
+ReLU
+
+AdaptiveAvgPool2d(7×7)
+
+Conv2d(512 → (5 + C), kernel=1×1)
+Key Change:
+
+Increased depth improves semantic feature extraction
+
+🔹 YOLOv4 Architecture (Width-Oriented)
+
+Input: 3 × 224 × 224
+
+Conv2d(3 → 32, 3×3)
+ReLU
+MaxPool2d(2×2)
+
+Conv2d(32 → 64, 3×3)
+ReLU
+MaxPool2d(2×2)
+
+Conv2d(64 → 128, 3×3)
+ReLU
+
+Conv2d(128 → 256, 3×3)
+ReLU
+Conv2d(256 → 256, 3×3)
+ReLU
+
+AdaptiveAvgPool2d(7×7)
+
+Conv2d(256 → (5 + C), kernel=1×1)
+Key Change:
+
+Wider backbone allows feature refinement and reuse
+
+📉 Loss Function (Shared Across All Models)
+
+Total Loss =
+Localization Loss (x, y, w, h)
++ Objectness Loss
++ Classification Loss
+
+Loss Type:
+- Mean Squared Error (MSE)
+
+Computed:
+- Localization & classification only where object exists
+- Objectness across all grid cells
+This follows original YOLOv1 design philosophy.
 
 ⚙️ Training Configuration
-Parameter	Value
-Image Size	224 × 224
-Grid Size	7 × 7
-Batch Size	8
-Epochs	10
-Optimizer	Adam
-Learning Rate	1e-4
-Device	CPU / CUDA
 
-All models share identical training settings for fair comparison.
+Image Size:     224 × 224
+Grid Size:      7 × 7
+Batch Size:     8
+Epochs:         10
+Optimizer:      Adam
+Learning Rate:  1e-4
+Device:         CPU / CUDA
+All models use identical hyperparameters for fair comparison.
 
 🎥 Video Inference & Evaluation
-What Happens During Inference
-Video frame is resized and normalized
 
-Each YOLO model predicts detections
+- Each video frame is processed by all four models
+- Bounding boxes are decoded from grid predictions
+- Confidence threshold filters weak detections
+- Results are drawn in a 2×2 grid layout
 
-Bounding boxes are decoded from grid format
-
-Boxes with confidence below threshold are discarded
-
-Results are drawn on frames
-
-Visualization
-Four models run simultaneously
-
-Output displayed in a 2×2 grid
-
-Each model uses a unique color
-
+Layout:
 YOLOv1 | YOLOv2
 ----------------
 YOLOv3 | YOLOv4
-This enables direct qualitative comparison.
+This provides qualitative visual comparison.
 
 📈 Observations
-YOLOv1 struggles with localization stability
 
-YOLOv2 improves confidence consistency
-
-YOLOv3 detects objects more reliably
-
-YOLOv4 shows the best spatial coherence
-
-Detection quality improves with network depth and width.
+YOLOv1 → Weak localization, unstable confidence
+YOLOv2 → Improved stability due to BatchNorm
+YOLOv3 → Better semantic understanding
+YOLOv4 → Most spatially consistent detections
+Detection quality improves with architectural capacity.
 
 ⚠️ Limitations
-Single bounding box per grid cell
 
-No anchor boxes
-
-No IoU-based loss (CIoU, GIoU)
-
-No Non-Max Suppression (NMS)
-
-No quantitative mAP evaluation
-
+- Single bounding box per grid cell
+- No anchor boxes
+- No IoU-based loss (CIoU/GIoU)
+- No Non-Max Suppression (NMS)
+- No quantitative mAP evaluation
 🔮 Future Work
-Introduce anchor boxes
 
-Replace MSE with IoU-based loss
+- Add anchor boxes
+- Use IoU-based loss functions
+- Implement multi-scale detection heads
+- Apply Non-Max Suppression
+- Compute mAP for quantitative comparison
+🧠 Research Summary
 
-Add multi-scale detection heads
-
-Implement NMS
-
-Compute mAP for quantitative analysis
-
-🧠 Key Takeaway
-This project demonstrates how YOLO detection works internally by building it step-by-step, making it suitable for learning, experimentation, and academic research, rather than production deployment.
-
-📄 Research Summary (One-Liner)
-This work presents an educational yet systematic comparison of YOLO object detection architectures (v1–v4) implemented from scratch, highlighting the impact of backbone depth and width on detection performance under a controlled experimental setup.
+This work presents a controlled, from-scratch comparison of YOLO object detection architectures (v1–v4), isolating the impact of backbone depth, width, and normalization while maintaining a constant detection formulation.
