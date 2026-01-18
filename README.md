@@ -1,5 +1,4 @@
 # AN EVOLUTIONARY STUDY OF YOLO OBJECT DETECTORS (v1–v12)
-# BEGINNER-ORIENTED | FROM-SCRATCH | RESEARCH-READY
 
 ------------------------------------------------------------------------------
 PROJECT OVERVIEW
@@ -33,7 +32,18 @@ modern architectural trends such as anchor-free detection and attention.
 
 The goal is EDUCATION and RESEARCH, not leaderboard performance.
 
+------------------------------------------------------------------------------
+PROJECT DEMONSTRATION (VIDEO)
+------------------------------------------------------------------------------
 
+A complete visual walkthrough of this project, including:
+- YOLOv1–YOLOv4 from-scratch implementations
+- Grid-based prediction explanation
+- Training behavior comparison
+- Side-by-side video inference results
+
+YouTube Demo:
+▶https://youtu.be/B1GLgvHYZvM
 ------------------------------------------------------------------------------
 DATASET DESCRIPTION
 ------------------------------------------------------------------------------
