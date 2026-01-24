@@ -3,8 +3,18 @@
 ## 📁 Project Structure
 
 ```
-your_project/
-├── octopus_dataset/          # Your dataset folder
+AN-EVOLUTIONARY-STUDY-OF-YOLO-OBJECT-DETECTORS-v1-v12/
+├── octopus_dataset/          # Standard YOLO format
+│   ├── data.yaml
+│   ├── train/
+│   │   ├── images/
+│   │   └── labels/
+│   ├── valid/
+│   │   ├── images/
+│   │   └── labels/
+│   └── annotations/  (optional)
+│
+├── octopus_v9_dataset/       # Same as octopus_dataset structure
 │   ├── data.yaml
 │   ├── train/
 │   │   ├── images/
@@ -12,15 +22,17 @@ your_project/
 │   └── valid/
 │       ├── images/
 │       └── labels/
-├── octopus_v6_dataset/       # Alternative format (optional)
+│
+├── octopus_v6_dataset/       # Flat structure (images/labels at root)
 │   ├── data.yaml
 │   ├── images/
+│   │   ├── img1.jpg
+│   │   └── img2.jpg
 │   └── labels/
-├── octopus_v9_dataset/       # Another dataset (optional)
-│   ├── data.yaml
-│   ├── train/
-│   └── valid/
-├── yolo_training.py          # Training script
+│       ├── img1.txt
+│       └── img2.txt
+│
+├── yolo_training.py          # Training script (auto-detects structure!)
 ├── yolo_video_inference.py   # Video comparison
 ├── yolo_evaluation.py        # Metrics evaluation
 ├── test_video.mp4            # Your test video
@@ -32,19 +44,70 @@ your_project/
         └── ...
 ```
 
+## 📂 Supported Dataset Formats
+
+The framework **automatically detects** your dataset structure! Supports:
+
+### Format 1: Standard YOLO (octopus_dataset, octopus_v9_dataset)
+```
+dataset/
+├── data.yaml
+├── train/
+│   ├── images/
+│   └── labels/
+└── valid/
+    ├── images/
+    └── labels/
+```
+
+### Format 2: Flat Structure (octopus_v6_dataset)
+```
+dataset/
+├── data.yaml
+├── images/     # All images at root
+└── labels/     # All labels at root
+```
+
+### Format 3: With Annotations Folder
+```
+dataset/
+├── data.yaml
+├── train/
+│   └── images/
+└── annotations/  # Labels here
+```
+
+**No manual configuration needed!** The script detects which format you have.
+
 ## 🚀 Step-by-Step Usage
 
 ### Step 1: Prepare Your Data
 
+#### Download Dataset
+
+Download the octopus dataset from [Roboflow](https://app.roboflow.com/shriya-salil-shetty/octopus-helri-nzp2d/1) and extract it to the project root.
+
 Ensure your `data.yaml` uses **relative paths**:
 
+**For octopus_dataset / octopus_v9_dataset:**
 ```yaml
-path: octopus_dataset  # Relative, not absolute!
+path: octopus_dataset  # or octopus_v9_dataset
 train: train/images
 val: valid/images
 nc: 1
 names: ['octopus']
 ```
+
+**For octopus_v6_dataset (flat structure):**
+```yaml
+path: octopus_v6_dataset
+train: images  # No 'train/' prefix
+val: images    # Uses same folder
+nc: 1
+names: ['octopus']
+```
+
+**The training script will automatically detect your structure!**
 
 ### Step 2: Configure Training
 
@@ -75,6 +138,12 @@ python yolo_training.py
 
 **Expected output:**
 ```
+Dataset: octopus_dataset/data.yaml
+✓ Detected structure: train/images + train/labels
+  Images: octopus_dataset/train/images
+  Labels: octopus_dataset/train/labels
+  Classes: 1
+
 Training YOLOv1
 Epoch [1/10] | Loss: 123.45
 ✓ Best model saved: trained_models/yolov1_best.pth
@@ -225,11 +294,15 @@ config = {
 # Check data.yaml path is relative
 'data_yaml': 'octopus_dataset/data.yaml'  # Not absolute path!
 
-# Verify dataset structure:
-# octopus_dataset/
-#   ├── data.yaml
-#   ├── train/images/
-#   └── train/labels/
+# The script will auto-detect these structures:
+# octopus_dataset/train/images + train/labels  ✓
+# octopus_v9_dataset/train/images + train/labels  ✓
+# octopus_v6_dataset/images + labels  ✓
+
+# If you get "Could not detect dataset structure":
+# 1. Check that images/ and labels/ folders exist
+# 2. Verify folder names match exactly
+# 3. Ensure data.yaml 'path' is correct
 ```
 
 ### Issue: "Slow video processing"
@@ -293,6 +366,19 @@ FPS: 35.2      → Processing speed
 - Use large batch sizes without testing GPU memory
 - Forget to validate on separate test set
 - Skip hyperparameter tuning
+
+## 📥 Pre-trained Model Downloads
+
+Here are the direct download links for pre-trained YOLO models from Ultralytics:
+
+- YOLOv5n: https://github.com/ultralytics/assets/releases/latest/download/yolov5n.pt
+- YOLOv5nu: https://github.com/ultralytics/assets/releases/latest/download/yolov5nu.pt
+- YOLOv5s: https://github.com/ultralytics/assets/releases/latest/download/yolov5s.pt
+- YOLOv8n: https://github.com/ultralytics/assets/releases/latest/download/yolov8n.pt
+- YOLOv9c: https://github.com/ultralytics/assets/releases/latest/download/yolov9c.pt
+- YOLOv10n: https://github.com/ultralytics/assets/releases/latest/download/yolov10n.pt
+- YOLOv11n: https://github.com/ultralytics/assets/releases/latest/download/yolo11n.pt
+- YOLOv12n: https://github.com/ultralytics/assets/releases/latest/download/yolo12n.pt
 
 ---
 

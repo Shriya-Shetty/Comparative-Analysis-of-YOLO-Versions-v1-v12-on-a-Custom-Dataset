@@ -14,6 +14,8 @@ import seaborn as sns
 from tqdm import tqdm
 import yaml
 import os
+import cv2
+from ultralytics import YOLO
 
 # ===================== CONFIGURATION =====================
 def get_eval_config():
@@ -25,7 +27,8 @@ def get_eval_config():
         'results_dir': 'evaluation_results',
         'conf_thresholds': [0.001, 0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
         'iou_threshold': 0.5,
-        'img_size': 640
+        'img_size': 640,
+        'grid_size': 7
     }
 
 # ===================== METRICS CALCULATION =====================
@@ -119,6 +122,93 @@ def calculate_ap(precisions, recalls):
         ap += p_max / 11.0
     
     return ap
+
+# ===================== INFERENCE FUNCTIONS =====================
+def preprocess_frame(frame, img_size, device):
+    """Preprocess frame for custom models"""
+    img = cv2.resize(frame, (img_size, img_size))
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    
+    img = img.astype(np.float32) / 255.0
+    img = (img - np.array([0.485, 0.456, 0.406])) / np.array([0.229, 0.224, 0.225])
+    
+    img = torch.from_numpy(img).permute(2, 0, 1).unsqueeze(0)
+    return img.to(device)
+
+def postprocess_predictions(predictions, conf_thresh, grid_size, num_classes):
+    """Convert model output to bounding boxes"""
+    preds = predictions[0].permute(1, 2, 0).cpu().detach().numpy()
+    
+    boxes = []
+    h, w = preds.shape[:2]
+    
+    for i in range(h):
+        for j in range(w):
+            objectness = preds[i, j, 0]
+            
+            if objectness < conf_thresh:
+                continue
+            
+            x_cell, y_cell, w_box, h_box = preds[i, j, 1:5]
+            
+            x_center = (j + x_cell) / grid_size
+            y_center = (i + y_cell) / grid_size
+            
+            class_probs = preds[i, j, 5:]
+            class_id = np.argmax(class_probs)
+            class_conf = class_probs[class_id]
+            
+            confidence = objectness * class_conf
+            
+            if confidence < conf_thresh:
+                continue
+            
+            boxes.append({
+                'x': x_center,
+                'y': y_center,
+                'w': w_box,
+                'h': h_box,
+                'conf': float(confidence),
+                'class': int(class_id)
+            })
+    
+    return boxes
+
+def detect_custom_model(model, frame, conf_thresh, config):
+    """Run detection with custom model"""
+    with torch.no_grad():
+        img_tensor = preprocess_frame(frame, config['img_size'], 
+                                     'cuda' if torch.cuda.is_available() else 'cpu')
+        predictions = model(img_tensor)
+        boxes = postprocess_predictions(predictions, conf_thresh, 
+                                       config['grid_size'], model[-1].out_channels - 5)
+    return boxes
+
+def detect_ultralytics_model(model, frame, conf_thresh):
+    """Run detection with Ultralytics model"""
+    results = model(frame, conf=conf_thresh, verbose=False)
+    
+    boxes = []
+    if len(results) > 0 and results[0].boxes is not None:
+        for box in results[0].boxes:
+            x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
+            h, w = frame.shape[:2]
+            
+            x_center = ((x1 + x2) / 2) / w
+            y_center = ((y1 + y2) / 2) / h
+            width = (x2 - x1) / w
+            height = (y2 - y1) / h
+            
+            boxes.append({
+                'x': float(x_center),
+                'y': float(y_center),
+                'w': float(width),
+                'h': float(height),
+                'conf': float(box.conf[0].cpu().numpy()),
+                'class': int(box.cls[0].cpu().numpy())
+            })
+    
+    return boxes
 
 # ===================== EVALUATION =====================
 def evaluate_model(model_name, model_info, test_data, config):

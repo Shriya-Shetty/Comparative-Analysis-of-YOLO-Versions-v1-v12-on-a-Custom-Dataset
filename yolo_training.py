@@ -88,15 +88,56 @@ class YOLODataset(Dataset):
         
         return image, target
 
-def create_dataloader(img_dir, label_dir, config):
-    """Create dataloader for training"""
-    with open(config['data_yaml'], 'r') as f:
+# ===================== DATASET PATH DETECTION =====================
+def detect_dataset_structure(data_yaml_path):
+    """Detect dataset structure and return image/label directories"""
+    with open(data_yaml_path, 'r') as f:
         data = yaml.safe_load(f)
     
-    num_classes = data['nc']
+    base_path = data['path']
+    
+    # Check for different dataset structures
+    # Structure 1: train/images and train/labels (octopus_dataset, octopus_v9_dataset)
+    train_img_v1 = os.path.join(base_path, 'train', 'images')
+    train_lbl_v1 = os.path.join(base_path, 'train', 'labels')
+    
+    # Structure 2: images and labels at root (octopus_v6_dataset)
+    train_img_v2 = os.path.join(base_path, 'images')
+    train_lbl_v2 = os.path.join(base_path, 'labels')
+    
+    # Structure 3: annotations folder (some datasets)
+    train_img_v3 = os.path.join(base_path, 'train', 'images')
+    train_lbl_v3 = os.path.join(base_path, 'annotations')
+    
+    # Detect which structure exists
+    if os.path.exists(train_img_v1) and os.path.exists(train_lbl_v1):
+        print(f"✓ Detected structure: train/images + train/labels")
+        return train_img_v1, train_lbl_v1, data['nc']
+    elif os.path.exists(train_img_v2) and os.path.exists(train_lbl_v2):
+        print(f"✓ Detected structure: images + labels (root level)")
+        return train_img_v2, train_lbl_v2, data['nc']
+    elif os.path.exists(train_img_v3) and os.path.exists(train_lbl_v3):
+        print(f"✓ Detected structure: train/images + annotations")
+        return train_img_v3, train_lbl_v3, data['nc']
+    else:
+        raise FileNotFoundError(
+            f"Could not detect dataset structure in {base_path}\n"
+            f"Tried:\n"
+            f"  - {train_img_v1}\n"
+            f"  - {train_img_v2}\n"
+            f"  - {train_img_v3}"
+        )
+
+def create_dataloader(config):
+    """Create dataloader with automatic structure detection"""
+    train_img_dir, train_lbl_dir, num_classes = detect_dataset_structure(config['data_yaml'])
+    
+    print(f"  Images: {train_img_dir}")
+    print(f"  Labels: {train_lbl_dir}")
+    print(f"  Classes: {num_classes}")
     
     dataset = YOLODataset(
-        img_dir, label_dir, 
+        train_img_dir, train_lbl_dir, 
         config['img_size'], 
         config['grid_size'], 
         num_classes
@@ -328,18 +369,12 @@ def train_custom_models():
     
     config = get_config()
     
-    with open(config['data_yaml'], 'r') as f:
-        data = yaml.safe_load(f)
-    
-    base_path = data['path']
-    num_classes = data['nc']
-    
-    train_img_dir = os.path.join(base_path, 'train', 'images')
-    train_lbl_dir = os.path.join(base_path, 'train', 'labels')
+    print(f"\nDataset: {config['data_yaml']}")
     
     os.makedirs(config['save_dir'], exist_ok=True)
     
-    dataloader, _ = create_dataloader(train_img_dir, train_lbl_dir, config)
+    # Auto-detect dataset structure
+    dataloader, num_classes = create_dataloader(config)
     
     models_to_train = {
         'v1': build_yolov1(num_classes, config['grid_size']),
